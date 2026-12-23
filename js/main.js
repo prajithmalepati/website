@@ -124,13 +124,27 @@
   /* ---------- background ---------- */
 
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const TINT = { cobalt: rgb("#5a72ff"), pink: rgb("#ff9ddb"), butter: rgb("#ffd33d"), tomato: rgb("#ff5a3c") }, tint = [...TINT.cobalt];
-  const tints = ["cobalt", ...C.projects.map(p => TINT[p.field] ? p.field : "pink"), "pink", "cobalt", "butter"].map(k => TINT[k]);
-  const back = { time: 3, pan: 0, cell: 12, land: 0, water: 1, said: 1, pool: [0, 1], name: [0, 0, 1, 1], page: [0, 0, 0, 0], drops: new Float32Array(24).fill(9), tint, x: 0, y: 0, lamp: 0 };
+  const TINT = { cobalt: rgb("#5a72ff"), mint: rgb("#35cf8b"), butter: rgb("#ffd33d"), tomato: rgb("#ff5a3c"), aqua: rgb("#5fdbe3"), moss: rgb("#a5d152"), ember: rgb("#ff9a52") }, tint = [...TINT.cobalt];
+  const tints = ["cobalt", ...C.projects.map(p => TINT[p.field] ? p.field : "mint"), "aqua", "moss", "ember"].map(k => TINT[k]);
+  const back = { time: 3, pan: 0, cell: 12, land: 0, water: 1, said: 1, pool: [0, 1], name: [0, 0, 1, 1], page: [0, 0, 0, 0], drops: new Float32Array(24).fill(9), tint, x: 0, y: 0, lamp: 0, streak: [0, 0, 1, 0], flash: 0 };
   // How strongly the lines print on each project colour, and whether they are black or white.
-  const PRINT = { cobalt: [.42, 0], pink: [.2, 0], butter: [.2, 0], tomato: [.24, 0] };
+  const PRINT = { cobalt: [.42, 0], mint: [.24, 0], butter: [.2, 0], tomato: [.24, 0] };
   let since = 0, seen = "", nextDrop = 0, wakeX = 0, wakeY = 0, mapIn = 1;
-  function drop(x, y, late = 0) { if (!moves || y < pool.top - scrollY - engine.H / 2 - 40) return; const i = nextDrop++ % 8 * 3; back.drops[i] = x; back.drops[i + 1] = Math.max(y, pool.top - scrollY - engine.H / 2 + 6); back.drops[i + 2] = late; }
+  // One star falls now and then. Clicking the sky sends another.
+  const star = { q: 1, wait: 3.6, x: 0, y: 0, dx: 1, dy: 0, far: 500, long: 170 };
+  function wish(x, y) {
+    const w = innerWidth, sky = pool.top - scrollY, a = .22 + Math.random() * .3, way = x == null ? (Math.random() < .5 ? -1 : 1) : (x > 0 ? -1 : 1);
+    if (x == null) { x = way * (-w * .42 + Math.random() * w * .35); y = -engine.H / 2 + bar.offsetHeight + Math.random() * sky * .34; }
+    Object.assign(star, { q: 0, wait: 6 + Math.random() * 9, x, y, dx: Math.cos(a) * way, dy: Math.sin(a), far: Math.min(620, w * .75), long: Math.min(190, w * .3) });
+  }
+  function fall(dt, T) {
+    if (!moves || T > .3 || open >= 0) { back.flash = 0; return; }
+    if (star.q >= 1) { back.flash = 0; star.wait -= dt; if (star.wait < 0) wish(); return; }
+    star.q = Math.min(1, star.q + dt / .95);
+    const go = star.far * (1 - (1 - star.q) ** 1.6), tail = star.long * Math.min(1, star.q * 3.2);
+    back.streak = [star.x + star.dx * go, star.y + star.dy * go, star.dx * tail, star.dy * tail]; back.flash = Math.sin(Math.PI * Math.min(1, star.q * 1.02)) ** .8;
+  }
+  function drop(x, y, late = 0) { if (!moves) return; if (y < pool.top - scrollY - engine.H / 2 - 40) { if (y < art.y - scrollY - engine.H / 2) wish(x, y); return; } const i = nextDrop++ % 8 * 3; back.drops[i] = x; back.drops[i + 1] = Math.max(y, pool.top - scrollY - engine.H / 2 + 6); back.drops[i + 2] = late; }
   function paintSky(T, dt, time) {
     const e = 1 - Math.exp(-5 * dt), want = tints[clamp(Math.round(T), 0, tints.length - 1)], q = engine.pointer, mid = engine.H / 2, home = 1 - clamp(T * 1.6, 0, 1), onPage = $("#sky").classList.contains("front");
     for (let i = 0; i < 3; i++) tint[i] += (want[i] - tint[i]) * e;
@@ -141,11 +155,12 @@
     back.name = [art.x - innerWidth / 2, art.y - scrollY - mid, art.w, art.h];
     back.water = scrollY < heroH ? ease3(home) : 0; back.said = clamp(1 - T * 5, 0, 1);
     back.land = onPage ? 1 : ease3(clamp(T * 1.5 - .5, 0, 1)) * mapIn;
-    if (onPage) { const [a, w] = PRINT[C.projects[Math.max(0, open)].field] || PRINT.pink; back.page = [a, w, 0, 1]; } else back.page[3] = 0;
+    if (onPage) { const [a, w] = PRINT[C.projects[Math.max(0, open)].field] || PRINT.mint; back.page = [a, w, 0, 1]; } else back.page[3] = 0;
     // The cursor leaves rings behind it in the water.
     let rings = false;
     for (let i = 2; i < 24; i += 3) if (back.drops[i] < 4) { back.drops[i] += dt; rings = true; }
     if (T < .4 && q.inside && open < 0 && Math.hypot(q.x - wakeX, (q.y - wakeY) * 2) > 90) { wakeX = q.x; wakeY = q.y; if (q.y > back.pool[0]) drop(q.x, q.y, .35); }
+    fall(dt, T);
     if (moves) back.time = time + 3;
     // The background only needs about 60 drawings a second, and none at all while nothing changes.
     const now = `${scrollY} ${sheet.scrollTop} ${open} ${onPage} ${T.toFixed(3)} ${mapIn.toFixed(2)} ${engine.skin.on} ${engine.skin.base} ${tint[0].toFixed(3)}`;
@@ -157,7 +172,7 @@
 
   /* ---------- the bar ---------- */
 
-  const bar = $(".bar"), eyes = $(".face i"), arm = $(".face b");
+  const bar = $(".bar"), eyes = $$(".face i"), arms = $$(".face b");
   let shown = -2, look = 0, blinkIn = 3, blinking = 0, still = 0, stepOn = -1;
   // The face looks at the cursor, blinks, dozes off when nothing happens, and has an opinion about each section.
   const MOODS = ["o_o", "*_*", "^_^", "o_o;", "^o^"];
@@ -167,10 +182,10 @@
     blinkIn -= dt; if (blinkIn < 0) { blinking = .13; blinkIn = 2 + Math.random() * 4; }
     blinking -= dt;
     const asleep = still > 25 && moves, t = asleep ? "-_-" : blinking > 0 && moves && mood === "o_o" ? "-_-" : mood, z = asleep ? "z" : linkOn === 3 ? "/" : "";
-    if (eyes.textContent !== t) eyes.textContent = t;
-    if (arm.textContent !== z) arm.textContent = z;
+    if (eyes[0].textContent !== t) eyes.forEach(e => { e.textContent = t; });
+    if (arms[0].textContent !== z) arms.forEach((a, i) => { a.textContent = i && z === "/" ? "\\" : z; }); // the phone face waves with its other hand
     const want = q.seen && !asleep && t.length === 3 ? clamp((q.x + innerWidth / 2 - 60) / 420, -.7, .8) : 0, to = look + (want - look) * (1 - Math.exp(-9 * dt));
-    if (Math.abs(to - look) > .002) { look = to; eyes.style.transform = `translateX(${(look * .9).toFixed(3)}ch)`; }
+    if (Math.abs(to - look) > .002) { look = to; eyes.forEach(e => { e.style.transform = `translateX(${(look * .9).toFixed(3)}ch)`; }); }
   }
   function onFrame(T, forms, dt, time) {
     const rects = moves ? heads.map(o => o.h.getBoundingClientRect()) : null; // read first, write after
@@ -243,7 +258,7 @@
   /* ---------- the project sheet ---------- */
 
   const sheet = $("#sheet"), floods = $("#floods"), canvas = $("#field"), outside = [bar, $("#main"), $("footer"), $("#legend")];
-  const FIELD = { cobalt: ["#3d5bff", "#ffffff"], pink: ["#ff9ddb", "#000000"], butter: ["#ffd33d", "#000000"], tomato: ["#ff4b2b", "#000000"] };
+  const FIELD = { cobalt: ["#3d5bff", "#ffffff"], mint: ["#35cf8b", "#000000"], butter: ["#ffd33d", "#000000"], tomato: ["#ff4b2b", "#000000"] };
   let opener = null, dlg = 0, dlgGoal = 0;
 
   function flood(color, x, y) {
@@ -255,7 +270,7 @@
   }
 
   function render(k) {
-    const p = C.projects[k], [field, ink] = FIELD[p.field] || FIELD.pink, n = C.projects.length, next = (k + 1) % n;
+    const p = C.projects[k], [field, ink] = FIELD[p.field] || FIELD.mint, n = C.projects.length, next = (k + 1) % n;
     sheet.style.setProperty("--field", field); sheet.style.setProperty("--ink", ink);
     const back = make("button", { type: "button", className: "back" }, svg(BACK), "All work");
     back.addEventListener("click", closeProject);
@@ -287,7 +302,7 @@
     opener = from || titles[k]; open = k; dlgGoal = 1;
     const r = opener.getBoundingClientRect(), on = r.width && r.top > 0 && r.top < innerHeight;
     if (engine) { canvas.classList.add("front"); $("#sky").classList.add("front"); }
-    flood((FIELD[C.projects[k].field] || FIELD.pink)[0], on ? r.left + Math.min(r.width, 340) / 2 : innerWidth / 2, on ? r.top + r.height / 2 : innerHeight / 2);
+    flood((FIELD[C.projects[k].field] || FIELD.mint)[0], on ? r.left + Math.min(r.width, 340) / 2 : innerWidth / 2, on ? r.top + r.height / 2 : innerHeight / 2);
     render(k); sheet.hidden = false; sheet.classList.remove("leaving");
     outside.forEach(el => { el.inert = true; });
     // Hide the page's own scrollbar, and pad by its width so nothing behind the sheet jumps.
@@ -299,7 +314,7 @@
     sound("drop");
   }
   function swap(k, e) {
-    open = k; flood((FIELD[C.projects[k].field] || FIELD.pink)[0], ...centre(e)); render(k);
+    open = k; flood((FIELD[C.projects[k].field] || FIELD.mint)[0], ...centre(e)); render(k);
     $("#sheet-title").focus({ preventScroll: true });
     history.replaceState({ project: k }, "", `#project-${k + 1}`); sound("drop");
   }
@@ -358,7 +373,8 @@
   styleBtn.addEventListener("click", () => { const r = styleBtn.getBoundingClientRect(); flipStyle(r.left + r.width / 2, r.top + r.height / 2); });
   const gear = $("#gear"), tools = $("#tools"), openTools = on => { tools.hidden = !on; gear.setAttribute("aria-expanded", on); };
   gear.addEventListener("click", () => openTools(tools.hidden));
-  addEventListener("pointerdown", e => { if (!tools.hidden && !e.target.closest(".more")) openTools(false); });
+  $("#foot-gear").addEventListener("click", () => { openTools(true); $("button", tools).focus(); });
+  addEventListener("pointerdown", e => { if (!tools.hidden && !e.target.closest(".more,#foot-gear")) openTools(false); });
   $(".more").addEventListener("focusout", e => { if (e.relatedTarget && !e.relatedTarget.closest(".more")) openTools(false); });
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn; soundBtn.setAttribute("aria-pressed", soundOn);
@@ -416,7 +432,7 @@
 
   /* ---------- why it works ---------- */
 
-  const G = ["Gestalt", "#ff9ddb", "#000"], U = ["Law of UX", "#ffd33d", "#000"], N = ["Nielsen heuristic", "#3d5bff", "#fff"];
+  const G = ["Gestalt", "#5fdbe3", "#000"], U = ["Law of UX", "#ffd33d", "#000"], N = ["Nielsen heuristic", "#3d5bff", "#fff"];
   // [where, kind, name, note, position, side]
   const LAWS = [
     [".bar nav", U, "Jakob's law", "Name on the left, page links beside it. People already know this layout from other sites, so the bar stays familiar and the rest gets to be strange.", "right:calc(100% + 24px);top:64px", "right"],

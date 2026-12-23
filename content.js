@@ -28,7 +28,7 @@ window.CONTENT = {
   skills: ["Skill one", "Skill two", "Skill three", "Skill four", "Skill five", "Skill six"],
 
   // Four projects work best. Shapes to pick from: duck, mushroom, planet, icecream.
-  // Fields to pick from: cobalt, pink, butter, tomato.
+  // Fields to pick from: cobalt, mint, butter, tomato.
   projects: [
     {
       title: "Project one", kind: "Kind of work", year: "2026", role: "Your role",
@@ -41,7 +41,7 @@ window.CONTENT = {
     },
     {
       title: "Project two", kind: "Kind of work", year: "2025", role: "Your role",
-      shape: "mushroom", field: "pink",
+      shape: "mushroom", field: "mint",
       summary: "One sentence that says what this is and why it mattered.",
       problem: "Who had the problem, and what it cost them. Two or three sentences.",
       work: "What you did yourself. Name the decision you're proudest of and the one you got wrong first.",

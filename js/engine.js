@@ -292,18 +292,18 @@
             const face = -ny * sp + (-nx * sy + nz * cy) * cp;
             const lit = clamp(.62 + face * 1.5, .13, 1);
             let cr0 = s.rgb[k], cg0 = s.rgb[k + 1], cb0 = s.rgb[k + 2];
-            if (isHead && lz > .22 && cb0 > .8 && cr0 > .9) {
+            if (isHead && s.tag[j] > 0) {
               const ex = lx > 0 ? .3 : -.3, dx = lx - ex, dy = ly + .1;
               let ink = null;
               if (dx * dx + dy * dy < .046 && ly > lid) {
                 const px = dx - gx, py = dy - gy;
                 ink = px * px + py * py < .0135 ? PAL.black : PAL.white;
               } else if (ouch ? lx * lx + (ly - .5) * (ly - .5) < .011 : ly > .37 && lx * lx + (ly - .34) * (ly - .34) < .078) {
-                ink = !ouch && ly > .53 ? PAL.tomato : PAL.black;
-              } else if ((abs(lx) - .53) ** 2 + (ly - .24) ** 2 < .012) ink = PAL.rose;
+                ink = !ouch && ly > .53 ? PAL.head.tongue : PAL.black;
+              } else if ((abs(lx) - .53) ** 2 + (ly - .24) ** 2 < .012) ink = PAL.head.cheek;
               if (ink) { cr0 = ink[0]; cg0 = ink[1]; cb0 = ink[2]; }
             } else if (isPeak && s.tag[j] >= 0) {
-              const ink = s.tag[j] <= f.climb + .004 ? PAL.butter : PAL.path;
+              const ink = s.tag[j] <= f.climb + .004 ? PAL.peak.done : PAL.peak.path;
               cr0 = ink[0]; cg0 = ink[1]; cb0 = ink[2];
             }
             // The nearer side of a slope catches more light, so the ridges of the mountain show.

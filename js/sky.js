@@ -1,6 +1,6 @@
 /*
   The background: one full-screen drawing behind everything else.
-  On the home page it is still water, written out of the words in content.js, with the name reflected in it.
+  On the home page it is still water, written out of the words in content.js, with the name reflected in it and a few stars above.
   Further down it turns into the contour lines of a map, tinted with the colour of whatever is on screen.
   On a project page the same lines are printed on that project's colour.
 */
@@ -14,7 +14,7 @@
   const FRAG = `#version 300 es
   precision highp float;
   uniform vec2 uRes, uSkin, uPtr; uniform float uDpr, uTime, uCell, uPan, uLand, uLamp, uWater, uSaid;
-  uniform vec2 uPool; uniform vec3 uTint; uniform vec4 uWave, uName, uPage; uniform vec3 uDrops[${DROPS}];
+  uniform vec2 uPool; uniform vec3 uTint; uniform vec4 uWave, uName, uPage, uStreak; uniform float uFlash; uniform vec3 uDrops[${DROPS}];
   uniform sampler2D uMask, uSay;
   out vec4 o;
   ${LETTER}
@@ -55,11 +55,32 @@
     return vec4(c, letter(g, vec2(.5 + (fract(u) - .5) * .68, fract(s)), h * uDpr));
   }
 
+  // Faint stars, and one that falls.
+  vec4 stars(vec2 p, float style){
+    vec2 pan = vec2(0., uPan), g = (p + pan) / uCell, id = floor(g), f = fract(g), c = (id + .5) * uCell - pan;
+    float h = hash(id + 9.1), k = hash(id + 31.7), high = smoothstep(uPool.x - 30., uPool.x - 300., c.y);
+    vec3 col = mix(vec3(.72, .8, 1.), vec3(1., .92, .78), k);
+    if (uFlash > .01) {
+      vec2 at = style > .5 ? p : c, to = uStreak.xy - at; float len = max(length(uStreak.zw), 1.); vec2 way = uStreak.zw / len;
+      float along = dot(to, way) / len, off = abs(to.x * way.y - to.y * way.x);
+      if (along > -.02 && along < 1.) {
+        float b = pow(1. - max(along, 0.), 1.7) * uFlash;
+        if (style > .5) { float th = .3 + 1.1 * b; if (off < th + 1.) return vec4(vec3(1., .95, .86) * b, 1. - smoothstep(th - .5, th + .5, off)); }
+        else if (off < uCell * .52 && b > .04) return vec4(vec3(1., .95, .86) * b * .85, letter(floor(clamp(b * 5.6, 0., 5.)), f, uCell * uDpr));
+      }
+    }
+    if (h < .987) return vec4(0.);
+    float glow = (.2 + .42 * k * k) * (.72 + .28 * sin(uTime * (.35 + k * 1.3) + h * 4000.)) * high;
+    if (style > .5) { vec2 q = abs(f - .5) * uCell; return vec4(col * glow, step(min(q.x, q.y), .5) * step(max(q.x, q.y), 1. + 2.2 * k)); }
+    return vec4(col * glow, letter(k > .9 ? 5. : k > .62 ? 4. : 0., f, uCell * uDpr));
+  }
+
   void main(){
     vec2 p = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr - uRes * .5;
     float style = uWave.w > 0. ? mix(uSkin.x, uSkin.y, step(distance(p, uWave.xy), uWave.z)) : uSkin.x;
     vec3 col = vec3(0.); float ink = 0.;
     if (uWater > .004 && p.y > uPool.x - 24. && p.y < uPool.y) { vec4 w = water(p, style); col = w.rgb * uWater; ink = w.a; }
+    if (uWater > .004 && ink < .01 && p.y < uPool.x) { vec4 w = stars(p, style); col = w.rgb * uWater; ink = w.a; }
     if (uLand > .004) {
       vec2 pan = vec2(0., uPan), g = (p + pan) / uCell, id = floor(g), f = fract(g), c = (id + .5) * uCell - pan, at = style > .5 ? p : c;
       float h = hash(id), k = hash(id + 71.3), n = land(at + pan * .35) * 1.7, lamp = uLamp * exp(-dot(at - uPtr, at - uPtr) / 26000.);
@@ -115,7 +136,7 @@
         const u = pr.u, f = (n, v) => gl.uniform1f(u(n), v);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform2f(u("uRes"), W, H); f("uDpr", dpr); f("uTime", s.time); f("uCell", s.cell); f("uPan", s.pan); f("uLand", s.land); f("uLamp", s.lamp); f("uWater", s.water); f("uSaid", s.said);
-        gl.uniform2f(u("uPool"), s.pool[0], s.pool[1]); gl.uniform4fv(u("uName"), s.name); gl.uniform4fv(u("uPage"), s.page); gl.uniform3fv(u("uDrops"), s.drops);
+        gl.uniform2f(u("uPool"), s.pool[0], s.pool[1]); gl.uniform4fv(u("uName"), s.name); gl.uniform4fv(u("uPage"), s.page); gl.uniform4fv(u("uStreak"), s.streak); f("uFlash", s.flash); gl.uniform3fv(u("uDrops"), s.drops);
         gl.uniform3f(u("uTint"), s.tint[0], s.tint[1], s.tint[2]); gl.uniform2f(u("uPtr"), s.x, s.y);
         gl.uniform4f(u("uWave"), skin.x, skin.y, skin.r, skin.on ? 1 : 0); gl.uniform2f(u("uSkin"), skin.base, skin.next);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

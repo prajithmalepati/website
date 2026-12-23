@@ -7,9 +7,14 @@
 (() => {
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const PAL = {
-    tomato: hex("#ff4b2b"), pink: hex("#ff9ddb"), cobalt: hex("#3d5bff"),
-    butter: hex("#ffd33d"), white: hex("#f6f6f8"), black: hex("#0b0b0e"),
-    rock: hex("#4a62ff"), path: hex("#8f93b8"), gold: hex("#eca21f"), rose: hex("#f774c4"), navy: hex("#2338c4")
+    white: hex("#f6f6f8"), black: hex("#0b0b0e"),
+    duck: { body: hex("#ffd33d"), wing: hex("#eca21f"), bill: hex("#ff6a2b") },
+    mushroom: { cap: hex("#ff3b30"), spot: hex("#fff3dc"), gill: hex("#d9a877"), stem: hex("#fbe6c8"), cheek: hex("#ff9b78") },
+    planet: { ball: hex("#8a63ff"), band: hex("#c3b0ff"), storm: hex("#5a36e0"), ring: hex("#7fd8ff"), dust: hex("#e4f6ff"), moon: hex("#b9c3d6") },
+    icecream: { cone: hex("#f0b368"), waffle: hex("#c07a3a"), top: hex("#fff0cd"), chip: hex("#96522c"), scoop: hex("#b5673c"), nut: hex("#ffe2ad"), cherry: hex("#f02845") },
+    head: { skin: hex("#4fd3dc"), hair: hex("#ff8b3d"), nose: hex("#ffd9a0"), cheek: hex("#2aa9bd"), tongue: hex("#ff6d5a") },
+    peak: { grass: hex("#8fc24a"), wood: hex("#4f8a3c"), stone: hex("#a59c92"), flag: hex("#ff5a3c"), path: hex("#6f6a5e"), done: hex("#ffd33d") },
+    hand: { glove: hex("#4d8dff"), cuff: hex("#ff8a3d"), band: hex("#fff0d8") }
   };
 
   const { hypot, abs, max, min, sin, cos, atan2, sqrt, floor, PI } = Math;
@@ -48,12 +53,12 @@
       yaw: -.55, pitch: .1, b: [-1.08, 1.12, -.86, .9, -.72, .72],
       f(x, y, z) {
         start();
-        add(ellipsoid(x, y, z, -.08, .34, 0, .76, .48, .54), PAL.butter);
-        add(ellipsoid(x, y, z, -.74, .08, 0, .26, .2, .24), PAL.butter);
-        add(sphere(x, y, z, .36, -.36, 0, .42), PAL.butter);
-        add(ellipsoid(x, y, z, .84, -.28, 0, .24, .1, .22), PAL.tomato);
+        add(ellipsoid(x, y, z, -.08, .34, 0, .76, .48, .54), PAL.duck.body);
+        add(ellipsoid(x, y, z, -.74, .08, 0, .26, .2, .24), PAL.duck.body);
+        add(sphere(x, y, z, .36, -.36, 0, .42), PAL.duck.body);
+        add(ellipsoid(x, y, z, .84, -.28, 0, .24, .1, .22), PAL.duck.bill);
         const wing = ellipsoid(x, y, abs(z), -.18, .28, .5, .4, .24, .13);
-        add(wing - .012, PAL.gold);
+        add(wing - .012, PAL.duck.wing);
         add(sphere(x, y, abs(z), .62, -.47, .31, .088), PAL.black);
         return D;
       }
@@ -63,19 +68,19 @@
       f(x, y, z) {
         start();
         const cap = max(ellipsoid(x, y, z, 0, -.04, 0, .96, .84, .96), y - .06);
-        let c = PAL.tomato;
-        if (y > -.03) c = PAL.pink;
+        let c = PAL.mushroom.cap;
+        if (y > -.03) c = PAL.mushroom.gill;
         else {
           const l = hypot(x, (y + .04) * 1.12, z) || 1;
-          for (const s of SPOTS) if ((x * s[0] + (y + .04) * 1.12 * s[1] + z * s[2]) / l > s[3]) { c = PAL.white; break; }
+          for (const s of SPOTS) if ((x * s[0] + (y + .04) * 1.12 * s[1] + z * s[2]) / l > s[3]) { c = PAL.mushroom.spot; break; }
         }
         add(cap, c);
         const r = .3 + .1 * max(0, y) * max(0, y);
         let stem = max((hypot(x, z) - r) * .95, abs(y - .42) - .46);
-        add(stem, PAL.white);
+        add(stem, PAL.mushroom.stem);
         add(sphere(abs(x), y, z, .13, .38, .3, .062), PAL.black);
-        add(ellipsoid(x, y, z, 0, .53, .33, .075, .04, .05), PAL.tomato);
-        add(sphere(abs(x), y, z, .25, .5, .21, .06), PAL.pink);
+        add(ellipsoid(x, y, z, 0, .53, .33, .075, .04, .05), PAL.mushroom.cap);
+        add(sphere(abs(x), y, z, .25, .5, .21, .06), PAL.mushroom.cheek);
         return D;
       }
     },
@@ -85,12 +90,12 @@
         start();
         const a = .42, X = x * cos(a) + y * sin(a), Y = -x * sin(a) + y * cos(a);
         const band = Y + .05 * sin(atan2(z, X) * 3);
-        const c = abs(band - .02) < .07 ? PAL.pink : (band > .24 && band < .34) || (band < -.27 && band > -.36) ? PAL.white : PAL.cobalt;
+        const c = abs(band - .02) < .07 ? PAL.planet.storm : (band > .24 && band < .34) || (band < -.27 && band > -.36) ? PAL.planet.band : PAL.planet.ball;
         add(sphere(x, y, z, 0, 0, 0, .62), c);
         const rr = hypot(X, z);
         const ring = hypot(max(0, abs(rr - 1) - .15), Y) - .035;
-        add(ring, rr > 1.06 ? PAL.tomato : rr > .95 ? PAL.white : PAL.pink);
-        add(sphere(x, y, z, .74, -.78, .15, .15), PAL.pink);
+        add(ring, rr > 1.06 ? PAL.planet.ring : rr > .95 ? PAL.planet.dust : PAL.planet.band);
+        add(sphere(x, y, z, .74, -.78, .15, .15), PAL.planet.moon);
         return D;
       }
     },
@@ -103,12 +108,12 @@
         const cone = max((hypot(x, z) - rad) * .92, -(y - .02), y - 1.07);
         const u = an * 1.6 + y * 5.2, v = an * 1.6 - y * 5.2;
         const waffle = abs(u - Math.round(u)) < .13 || abs(v - Math.round(v)) < .13;
-        add(cone, waffle ? PAL.gold : PAL.butter);
+        add(cone, waffle ? PAL.icecream.waffle : PAL.icecream.cone);
         const h = hash(Math.round(x * 14), Math.round(y * 14), Math.round(z * 14));
         const drip = .1 * sin(an * 5) * .5 + .02;
-        add(max(sphere(x, y, z, 0, -.14, 0, .5), y - .12 - drip), h > .94 ? PAL.butter : h > .88 ? PAL.cobalt : PAL.pink);
-        add(sphere(x, y, z, .02, -.62, 0, .39), h > .95 ? PAL.tomato : PAL.white);
-        add(sphere(x, y, z, .06, -1.05, .02, .15), PAL.tomato);
+        add(max(sphere(x, y, z, 0, -.14, 0, .5), y - .12 - drip), h > .9 ? PAL.icecream.nut : PAL.icecream.scoop);
+        add(sphere(x, y, z, .02, -.62, 0, .39), h > .88 ? PAL.icecream.chip : PAL.icecream.top);
+        add(sphere(x, y, z, .06, -1.05, .02, .15), PAL.icecream.cherry);
         return D;
       }
     },
@@ -116,13 +121,15 @@
       yaw: 0, pitch: 0, b: [-1.02, 1.02, -1.02, .92, -.96, .96],
       f(x, y, z) {
         start();
-        add(ellipsoid(x, y, z, 0, 0, 0, .8, .86, .76), PAL.pink);
+        add(ellipsoid(x, y, z, 0, 0, 0, .8, .86, .76), PAL.head.skin);
         const line = z < 0 ? .3 : .3 - z * .98 + .1 * sin(x * 7);
-        add(max(ellipsoid(x, y, z, 0, -.04, -.03, .9, .95, .86), y - line), PAL.cobalt);
-        add(sphere(abs(x), y, z, .82, .08, 0, .17), PAL.pink);
-        add(sphere(x, y, z, 0, .1, .78, .12), PAL.tomato);
+        add(max(ellipsoid(x, y, z, 0, -.04, -.03, .9, .95, .86), y - line), PAL.head.hair);
+        add(sphere(abs(x), y, z, .82, .08, 0, .17), PAL.head.skin);
+        add(sphere(x, y, z, 0, .1, .78, .12), PAL.head.nose);
         return D;
-      }
+      },
+      // 1 on the front of the face, where the eyes and mouth are painted.
+      tag(x, y, z) { this.f(x, y, z); return z > .22 && HIT === PAL.head.skin ? 1 : -1; }
     },
     // A mountain with a trail wound around it and a flag on top. Open underneath, where nobody looks.
     peak: {
@@ -132,10 +139,10 @@
         const h = (.86 - y) / 1.84, an = atan2(z, x);
         if (h < .995) {
           const snow = h > .66 + .07 * sin(an * 5 + 1);
-          add((hypot(x, z) - slope(h, an)) * .72, snow ? PAL.white : PAL.rock);
+          add((hypot(x, z) - slope(h, an)) * .72, snow ? PAL.white : h > .4 + .06 * sin(an * 7 - 2) ? PAL.peak.stone : hash(Math.round(x * 9), Math.round(y * 9), Math.round(z * 9)) > .62 ? PAL.peak.wood : PAL.peak.grass);
         }
         add(capsule(x, y, z, 0, -.92, 0, 0, -1.26, 0, .026), PAL.white);
-        add(max(abs(x - .15) - .13, abs(y + 1.17) - .08, abs(z - .03 * sin(x * 16)) - .03), PAL.tomato);
+        add(max(abs(x - .15) - .13, abs(y + 1.17) - .08, abs(z - .03 * sin(x * 16)) - .03), PAL.peak.flag);
         return D;
       },
       // How far along the trail this point is, from 0 to 1, or -1 if it isn't on it.
@@ -150,7 +157,7 @@
       yaw: 0, pitch: 0, b: [-1, .72, -1.12, 1.15, -.4, .4],
       f(x, y, z) {
         start();
-        const c = PAL.butter;
+        const c = PAL.hand.glove;
         add(ellipsoid(x, y, z, 0, .2, 0, .42, .46, .2), c);
         add(capsule(x, y, z, -.26, -.02, 0, -.38, -.72, .03, .118), c);
         add(capsule(x, y, z, -.08, -.1, 0, -.11, -.92, .04, .122), c);
@@ -159,7 +166,7 @@
         add(capsule(x, y, z, -.24, .36, .03, -.74, -.06, .1, .125), c);
         add(capsule(x, y, z, 0, .5, 0, 0, .8, 0, .22), c);
         const cuff = max(hypot(x, z * 1.15) - .34, abs(y - .94) - .17);
-        add(cuff, y < .84 ? PAL.white : abs(y - .98) < .035 ? PAL.pink : PAL.cobalt);
+        add(cuff, y < .84 ? PAL.white : abs(y - .98) < .035 ? PAL.hand.band : PAL.hand.cuff);
         return D;
       }
     }

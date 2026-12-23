@@ -20,7 +20,7 @@ All the words live in [`content.js`](content.js): name, intro, projects, journey
 | --- | --- |
 | `js/shapes.js` | The sculptures, written as distance functions and sampled into points |
 | `js/engine.js` | Draws the points, morphs one shape into the next, handles touch and mouse |
-| `js/sky.js` | The background: water on the home page, map lines everywhere else |
+| `js/sky.js` | The background: water and stars on the home page, map lines everywhere else |
 | `js/glyphs.js` | Builds the character set out of the words in `content.js` |
 | `js/main.js` | Page content, navigation, project pages, settings |
 
