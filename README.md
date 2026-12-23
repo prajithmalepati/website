@@ -20,14 +20,14 @@ All the words live in [`content.js`](content.js): name, intro, projects, journey
 | --- | --- |
 | `js/shapes.js` | The sculptures, written as distance functions and sampled into points |
 | `js/engine.js` | Draws the points, morphs one shape into the next, handles touch and mouse |
-| `js/sky.js` | The background: sun, stars and contour lines |
+| `js/sky.js` | The background: water on the home page, map lines everywhere else |
 | `js/glyphs.js` | Builds the character set out of the words in `content.js` |
 | `js/main.js` | Page content, navigation, project pages, settings |
 
 ## Controls
 
 - `1` to `4` open a project, the arrow keys move between them, `Esc` closes
-- `A` switches between characters and engraved lines
-- "Why it works" explains the design principle behind each part of the page
+- `A` switches between characters and engraved lines, also in Settings
+- "Explain the design" in Settings explains the design principle behind each part of the page
 
-Fonts: Caprasimo, Anybody and Schibsted Grotesk, all under the SIL Open Font License. The licences are in `assets/fonts`.
+Fonts: Martian Mono, Anybody and Schibsted Grotesk, all under the SIL Open Font License. The licences are in `assets/fonts`.

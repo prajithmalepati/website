@@ -44,7 +44,7 @@
   });
   const noise = n => Array.from({ length: n }, () => "=+*#%@"[Math.random() * 6 | 0]).join("");
   $$(".btn .ink").forEach(el => { el.textContent = Array.from({ length: 5 }, () => noise(44)).join("\n"); });
-  $(".wake s").textContent = "~ ".repeat(400);
+
   $("#mail").textContent = C.email;
   $("#write").href = `mailto:${C.email}`;
   C.links.forEach(l => {
@@ -108,134 +108,57 @@
   const stepAt = i => trailTop + trailLen * i / Math.max(1, C.journey.length - 1);
   const stopFor = k => $("#work").getBoundingClientRect().top + scrollY + innerHeight * .8 * (k + .3);
 
-  /* ---------- home: the name floats, the sun can be moved ---------- */
+  /* ---------- home ---------- */
 
-  const hero = $("#top"), nameEl = $("#name"), seaEl = $("#sea"), sunEl = $(".sun");
-  const names = C.name.trim().split(/\s+/).slice(0, 5), pen = document.createElement("canvas").getContext("2d");
-  let letters = [], shape = "", size = 100, seaTop = 0, heroH = 0, heldLetter = null;
-  const sun = { x: 0, y: 0, tx: 0, ty: 0, r: 0, fx: null, fy: null, held: false, up: 0 };
-  nameEl.setAttribute("aria-label", C.name);
-
+  const hero = $("#top"), pool = { top: 0, end: 0 }; let art = null, heroH = 1;
+  const NAME = { family: 'Anybody, "Arial Black", sans-serif', weight: 900, stretch: "expanded", space: .02, line: .94, most: 190 };
   function placeName() {
-    const w = nameEl.clientWidth; heroH = hero.clientHeight;
-    const box = hero.getBoundingClientRect(), top = $(".acts", hero).getBoundingClientRect().bottom - box.top;
-    pen.font = `100px ${getComputedStyle(nameEl).fontFamily}`; if ("fontKerning" in pen) pen.fontKerning = "none";
-    const width = t => pen.measureText(t).width - 1.2 * t.length, room = heroH * .97 - top - heroH * .25;
-    // Try every way of breaking the name into lines and keep the one that lets it be biggest.
-    const fit = names => {
-    let best = null;
-    for (let bits = 0; bits < 1 << (names.length - 1); bits++) {
-      const lines = [[names[0]]];
-      for (let i = 1; i < names.length; i++) (bits >> (i - 1)) & 1 ? lines.push([names[i]]) : lines[lines.length - 1].push(names[i]);
-      const say = lines.map(l => l.join(" ")), px = Math.min(w * 98 / Math.max(...say.map(width)), Math.max(40, room / (say.length * .86 + .06)), 460);
-      const score = px * (1 - .1 * (say.length - 1));
-      if (!best || score > best.score) best = { say, px, score };
-    }
-    return best;
-    };
-    // A very long name would shrink to nothing on a phone, so the first name goes alone. The full one stays in the bar and the page title.
-    let best = fit(names); if (best.px < 40 && names.length > 1) best = fit(names.slice(0, 1));
-    size = best.px;
-    if (best.say.join("\n") !== shape) {
-      shape = best.say.join("\n"); nameEl.replaceChildren(); letters = [];
-      best.say.forEach((line, n) => {
-        const row = make("span", { className: "line" }); row.setAttribute("aria-hidden", "true");
-        for (const ch of line) {
-          const el = make("span", { className: ch === " " ? "" : "letter", textContent: ch }); if (ch === " ") el.style.cssText = "display:inline-block;white-space:pre";
-          row.append(el); if (ch !== " ") letters.push({ el, last: n === best.say.length - 1, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, wait: 0 });
-        }
-        nameEl.append(row);
-      });
-    }
-    const m = pen.measureText("x"), A = m.fontBoundingBoxAscent / 100, D = m.fontBoundingBoxDescent / 100, below = (.86 + D - A) / 2;
-    const block = size * (best.say.length * .86 + .06), sea = clamp((heroH - top - block) * .74, heroH * .24, heroH * .44);
-    seaTop = heroH - sea; seaEl.style.height = `${sea}px`;
-    nameEl.style.fontSize = `${size}px`; nameEl.style.bottom = `${sea - size * (.095 + below)}px`;
-    const x0 = nameEl.offsetLeft; letters.forEach(l => { l.hx = x0 + l.el.offsetLeft + l.el.offsetWidth / 2; });
-    const W = innerWidth, nameTop = seaTop - block, barH = bar.offsetHeight;
-    sun.r = clamp(Math.min(W * .23, heroH * .27), 80, 420);
-    sun.min = barH + sun.r * .3; sun.max = seaTop + sun.r * .45;
-    sun.dx = W * (W < 760 ? .7 : .735); sun.dy = clamp(W < 760 ? nameTop - sun.r * .12 : barH + sun.r * 1.14, sun.min, seaTop - sun.r * .5);
-    sun.tx = sun.fx == null ? sun.dx : sun.fx * W; sun.ty = sun.fy == null ? sun.dy : clamp(sun.fy * heroH, sun.min, sun.max);
-    sunEl.style.width = sunEl.style.height = `${sun.r * 2}px`;
+    const W = root.clientWidth, narrow = W < 760, gut = parseFloat(getComputedStyle($(".hero-foot")).paddingLeft); heroH = hero.clientHeight;
+    const foot = $(".hero-foot").offsetHeight, barH = bar.offsetHeight;
+    art = window.GLYPHS.title(C.name, narrow ? W - 2 * gut : Math.min(W * .78, 1500), heroH * (narrow ? .3 : .27), narrow, NAME, Math.min(2, Math.max(1, devicePixelRatio || 1)));
+    // The waterline sits a little below the middle of the space between the bar and the words at the bottom.
+    pool.top = Math.round(barH + (heroH - barH - foot) * (narrow ? .47 : .49)); pool.end = heroH - foot * (narrow ? .84 : .55);
+    art.x = Math.round((W - art.w) / 2); art.y = Math.round(pool.top - art.base - art.px * .03);
   }
-  function openHome() {
-    // The sun comes up and the letters drop into the water, one after another.
-    sun.x = sun.tx; sun.y = seaTop + sun.r * 1.2;
-    letters.forEach((l, i) => { l.y = -seaTop - size; l.vy = 0; l.a = (Math.random() - .5) * .9; l.wait = .25 + i * Math.min(.055, .9 / letters.length); });
-  }
-  function moveHome(dt, T) {
-    const f = engine.forms[0], W = engine.W, k = 1 - Math.exp(-(sun.held ? 24 : sun.fx == null ? 4.2 : 16) * dt);
-    sun.x += (sun.tx - sun.x) * (moves ? k : 1); sun.y += (sun.ty - sun.y) * (moves ? k : 1);
-    sunEl.style.transform = `translate(${sun.x - sun.r}px, ${sun.y - sun.r}px)`;
-    engine.sun.x = sun.x - W / 2; engine.sun.up = clamp((seaTop + sun.r * .4 - sun.y) / (sun.r * .8), 0, 1);
-    for (const l of letters) {
-      if (l.wait > 0) { l.wait -= dt; if (l.wait > 0) { l.el.style.transform = `translate(0, ${l.y}px)`; continue; } }
-      const x = l.hx + l.x - W / 2, soft = l.last ? 1 : .55, want = f.at(x) * soft, tilt = (f.at(x + 40) - f.at(x - 40)) / 80 * soft;
-      if (l === heldLetter) {
-        const gx = l.gx - l.x, gy = l.gy - l.y, e = 1 - Math.exp(-30 * dt);
-        l.vx = l.vx * .7 + gx * e / dt * .3; l.vy = l.vy * .7 + gy * e / dt * .3; l.x += gx * e; l.y += gy * e; l.a += (clamp(l.vx * .0006, -.5, .5) - l.a) * e;
-      } else if (!moves) { l.x = l.y = l.a = l.vx = l.vy = 0; }
-      else {
-        // Two small steps keep the springs steady on slow screens.
-        for (let i = 0; i < 2; i++) {
-          const h = dt / 2, above = l.y < want - size * .25;
-          l.vy += (above ? 3400 : (want - l.y) * 92) * h; l.vy *= Math.exp(-(above ? .4 : 4.6) * h);
-          l.vx += -l.x * 46 * h; l.vx *= Math.exp(-5.5 * h);
-          l.va += (tilt - l.a) * 70 * h + l.vx * .0004 * h; l.va *= Math.exp(-5 * h);
-          const was = l.y; l.x += l.vx * h; l.y += l.vy * h; l.a += l.va * h;
-          if (l.vy > 420 && was < want && l.y >= want) {
-            if (l.last) engine.splash(x, seaTop - scrollY - engine.H / 2 + 14, clamp(l.vy * .011, 5, 20));
-            l.vy *= .42;
-          }
-        }
-      }
-      l.el.style.transform = `translate(${l.x.toFixed(2)}px, ${l.y.toFixed(2)}px) rotate(${l.a.toFixed(4)}rad)`;
-    }
-  }
-  nameEl.addEventListener("pointerdown", e => {
-    const l = letters.find(q => q.el === e.target); if (!l || !moves || !engine || e.button) return;
-    heldLetter = l; l.wait = 0; l.sx = e.clientX - l.x; l.sy = e.clientY - l.y; l.gx = l.x; l.gy = l.y; l.far = 0; l.el.setPointerCapture(e.pointerId); root.classList.add("grabbing");
-  });
-  nameEl.addEventListener("pointermove", e => { const l = heldLetter; if (l) { l.gx = e.clientX - l.sx; l.gy = e.clientY - l.sy; l.far = Math.max(l.far, Math.hypot(l.gx, l.gy)); } });
-  const drop = () => { const l = heldLetter; if (!l) return; heldLetter = null; root.classList.remove("grabbing"); if (l.far < 8) { l.vy = 1300; engine.splash(l.hx - engine.W / 2, seaTop - scrollY - engine.H / 2 + 14, 13); } };
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) nameEl.addEventListener(t, drop);
-  nameEl.addEventListener("pointerover", e => { const l = letters.find(q => q.el === e.target); if (l && e.pointerType === "mouse" && !heldLetter && moves && l.wait <= 0) { l.vy += 330; sound("tick", l.hx / innerWidth - .5); } });
-  sunEl.addEventListener("pointerdown", e => { if (e.button) return; sun.held = true; sun.ox = e.clientX - sun.x; sun.oy = e.clientY - sun.y; sunEl.setPointerCapture(e.pointerId); root.classList.add("grabbing"); });
-  sunEl.addEventListener("pointermove", e => {
-    if (!sun.held) return;
-    sun.tx = clamp(e.clientX - sun.ox, 0, innerWidth); sun.ty = clamp(e.clientY - sun.oy, sun.min, sun.max); sun.fx = sun.tx / innerWidth; sun.fy = sun.ty / heroH;
-  });
-  for (const t of ["pointerup", "pointercancel"]) sunEl.addEventListener(t, () => { if (sun.held) { sun.held = false; root.classList.remove("grabbing"); sound("drop"); } });
 
   /* ---------- background ---------- */
 
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const TINT = { cobalt: rgb("#5a72ff"), pink: rgb("#ff9ddb"), butter: rgb("#ffd33d"), tomato: rgb("#ff5a3c") }, tint = [...TINT.cobalt];
   const tints = ["cobalt", ...C.projects.map(p => TINT[p.field] ? p.field : "pink"), "pink", "cobalt", "butter"].map(k => TINT[k]);
-  const back = { time: 3, pan: 0, cell: 12, sun: { x: 0, y: 0, r: 0 }, dusk: 0, stars: 1, land: 0, tint, x: 0, y: 0, lamp: 0 };
-  let since = 0, seen = "";
+  const back = { time: 3, pan: 0, cell: 12, land: 0, water: 1, said: 1, pool: [0, 1], name: [0, 0, 1, 1], page: [0, 0, 0, 0], drops: new Float32Array(24).fill(9), tint, x: 0, y: 0, lamp: 0 };
+  // How strongly the lines print on each project colour, and whether they are black or white.
+  const PRINT = { cobalt: [.42, 0], pink: [.2, 0], butter: [.2, 0], tomato: [.24, 0] };
+  let since = 0, seen = "", nextDrop = 0, wakeX = 0, wakeY = 0, mapIn = 1;
+  function drop(x, y, late = 0) { if (!moves || y < pool.top - scrollY - engine.H / 2 - 40) return; const i = nextDrop++ % 8 * 3; back.drops[i] = x; back.drops[i + 1] = Math.max(y, pool.top - scrollY - engine.H / 2 + 6); back.drops[i + 2] = late; }
   function paintSky(T, dt, time) {
-    const e = 1 - Math.exp(-5 * dt), want = tints[clamp(Math.round(T), 0, tints.length - 1)], q = engine.pointer, onHome = scrollY < heroH;
+    const e = 1 - Math.exp(-5 * dt), want = tints[clamp(Math.round(T), 0, tints.length - 1)], q = engine.pointer, mid = engine.H / 2, home = 1 - clamp(T * 1.6, 0, 1), onPage = $("#sky").classList.contains("front");
     for (let i = 0; i < 3; i++) tint[i] += (want[i] - tint[i]) * e;
     back.lamp += ((q.inside && !q.touch && moves ? 1 : 0) - back.lamp) * e;
-    back.x = q.x; back.y = q.y; back.pan = scrollY * .22; back.cell = innerWidth < 760 ? 10 : 12;
-    back.sun.x = sun.x - engine.W / 2; back.sun.y = sun.y - scrollY - engine.H / 2; back.sun.r = onHome ? sun.r : 0;
-    back.dusk = ease3(clamp((sun.y - seaTop + sun.r * 1.7) / (sun.r * 2), 0, 1));
-    back.stars = (.5 + .5 * back.dusk) * (1 - clamp(T, 0, 1) * .75); back.land = ease3(clamp(T * 1.2 - .2, 0, 1));
+    mapIn = onPage ? 0 : mapIn + (1 - mapIn) * e;
+    back.x = q.x; back.y = q.y; back.pan = (scrollY + (onPage ? sheet.scrollTop : 0)) * .22; back.cell = innerWidth < 760 ? 10 : 12;
+    back.pool[0] = pool.top - scrollY - mid; back.pool[1] = pool.end - scrollY - mid;
+    back.name = [art.x - innerWidth / 2, art.y - scrollY - mid, art.w, art.h];
+    back.water = scrollY < heroH ? ease3(home) : 0; back.said = clamp(1 - T * 5, 0, 1);
+    back.land = onPage ? 1 : ease3(clamp(T * 1.5 - .5, 0, 1)) * mapIn;
+    if (onPage) { const [a, w] = PRINT[C.projects[Math.max(0, open)].field] || PRINT.pink; back.page = [a, w, 0, 1]; } else back.page[3] = 0;
+    // The cursor leaves rings behind it in the water.
+    let rings = false;
+    for (let i = 2; i < 24; i += 3) if (back.drops[i] < 4) { back.drops[i] += dt; rings = true; }
+    if (T < .4 && q.inside && open < 0 && Math.hypot(q.x - wakeX, (q.y - wakeY) * 2) > 90) { wakeX = q.x; wakeY = q.y; if (q.y > back.pool[0]) drop(q.x, q.y, .35); }
     if (moves) back.time = time + 3;
     // The background only needs about 60 drawings a second, and none at all while nothing changes.
-    const now = `${scrollY} ${T.toFixed(3)} ${sun.x.toFixed(1)} ${sun.y.toFixed(1)} ${engine.skin.on} ${engine.skin.base} ${tint[0].toFixed(3)}`;
+    const now = `${scrollY} ${sheet.scrollTop} ${open} ${onPage} ${T.toFixed(3)} ${mapIn.toFixed(2)} ${engine.skin.on} ${engine.skin.base} ${tint[0].toFixed(3)}`;
     since += dt;
     if (now === seen && (!moves || since < .0155)) return;
     seen = now; since = 0; sky.draw(back, engine.skin);
   }
-  const fitSky = () => { if (sky) { sky.size(engine.W, engine.H, Math.min(devicePixelRatio || 1, 1.5) * engine.quality); seen = ""; } };
+  const fitSky = () => { if (sky) { sky.size(engine.W, engine.H, Math.min(devicePixelRatio || 1, 1.5) * engine.quality); sky.setName(art.cv); seen = ""; } };
 
   /* ---------- the bar ---------- */
 
-  const bar = $(".bar"), fish = $(".fish"), wake = $(".wake"), wakeText = $(".wake s"), eyes = $(".face i"), arm = $(".face b");
-  let shown = -2, dragFish = false, fishAt = -1, way = 1, wag = 0, look = 0, blinkIn = 3, blinking = 0, still = 0, stepOn = -1;
+  const bar = $(".bar"), eyes = $(".face i"), arm = $(".face b");
+  let shown = -2, look = 0, blinkIn = 3, blinking = 0, still = 0, stepOn = -1;
   // The face looks at the cursor, blinks, dozes off when nothing happens, and has an opinion about each section.
   const MOODS = ["o_o", "*_*", "^_^", "o_o;", "^o^"];
   function moveFace(dt) {
@@ -249,24 +172,17 @@
     const want = q.seen && !asleep && t.length === 3 ? clamp((q.x + innerWidth / 2 - 60) / 420, -.7, .8) : 0, to = look + (want - look) * (1 - Math.exp(-9 * dt));
     if (Math.abs(to - look) > .002) { look = to; eyes.style.transform = `translateX(${(look * .9).toFixed(3)}ch)`; }
   }
-  function moveFish(dt, time) {
-    const at = 30 + clamp(scrollY / maxScroll, 0, 1) * (wide - 60), d = at - fishAt;
-    if (d) { if (Math.abs(d) > .4 && fishAt >= 0) { const w = d > 0 ? 1 : -1; if (w !== way) { way = w; fish.textContent = way > 0 ? "><>" : "<><"; } wag = 1; } fishAt = at; wake.style.transform = `translateX(${at - wide}px)`; wakeText.style.transform = `translateX(${wide - at}px)`; }
-    if (d || wag > .02) { wag *= Math.exp(-3 * dt); fish.style.transform = `translate(${at}px, ${moves ? (Math.sin(time * 15) * wag * 2.4).toFixed(2) : 0}px) rotate(${moves ? (Math.sin(time * 15 + 1) * wag * .2).toFixed(3) : 0}rad)`; }
-  }
-
   function onFrame(T, forms, dt, time) {
     const rects = moves ? heads.map(o => o.h.getBoundingClientRect()) : null; // read first, write after
     // Which project is showing
     const n = C.projects.length, k = T > .55 && T < n + .5 ? clamp(Math.round(T) - 1, 0, n - 1) : -1;
     if (k !== shown) { shown = k; titles.forEach((b, i) => b.classList.toggle("now", i === k)); }
-    if (scrollY < heroH) moveHome(dt, T);
     moveRing(T, forms[n + 1], time);
     // The climb
     const q = clamp((scrollY - trailTop) / trailLen, 0, 1), on = Math.round(q * (steps.length - 1));
     forms[n + 2].climbTo = q;
     if (on !== stepOn) { stepOn = on; steps.forEach((s, i) => { s.li.className = i === on ? "on" : ""; s.b.classList.toggle("now", i === on); if (i === on) s.b.setAttribute("aria-current", "step"); else s.b.removeAttribute("aria-current"); }); }
-    moveFish(dt, time); moveFace(dt);
+    moveFace(dt);
     if (sky) paintSky(T, dt, time);
     if (rects) stretch(rects, dt);
   }
@@ -370,7 +286,7 @@
     if (open >= 0) return swap(k);
     opener = from || titles[k]; open = k; dlgGoal = 1;
     const r = opener.getBoundingClientRect(), on = r.width && r.top > 0 && r.top < innerHeight;
-    if (engine) { canvas.classList.add("front"); }
+    if (engine) { canvas.classList.add("front"); $("#sky").classList.add("front"); }
     flood((FIELD[C.projects[k].field] || FIELD.pink)[0], on ? r.left + Math.min(r.width, 340) / 2 : innerWidth / 2, on ? r.top + r.height / 2 : innerHeight / 2);
     render(k); sheet.hidden = false; sheet.classList.remove("leaving");
     outside.forEach(el => { el.inert = true; });
@@ -399,7 +315,7 @@
     open = -1; dlgGoal = 0; sheet.classList.add("leaving");
     const back = titles[k], r = back.getBoundingClientRect(), x = r.left + Math.min(r.width, 340) / 2, y = r.top + r.height / 2;
     back.focus({ preventScroll: true }); preview = -1;
-    const el = floods.lastChild, done = () => { floods.replaceChildren(); canvas.classList.remove("front"); sheet.hidden = true; sheet.replaceChildren(); sheet.classList.remove("leaving"); };
+    const el = floods.lastChild, done = () => { floods.replaceChildren(); canvas.classList.remove("front"); $("#sky").classList.remove("front"); sheet.hidden = true; sheet.replaceChildren(); sheet.classList.remove("leaving"); };
     if (!el) return done();
     while (floods.firstChild !== el) floods.firstChild.remove();
     const big = Math.hypot(innerWidth, innerHeight);
@@ -418,7 +334,7 @@
   });
   addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,textarea")) return;
-    if (e.key === "Escape") { if (open >= 0) closeProject(); else if ($(".law.open")) openLaw(null); else if (root.classList.contains("laws")) setWhy(false); }
+    if (e.key === "Escape") { if (open >= 0) closeProject(); else if (!tools.hidden) { openTools(false); gear.focus(); } else if ($(".law.open")) openLaw(null); else if (root.classList.contains("laws")) setWhy(false); }
     if (e.key.toLowerCase() === "a" && !e.repeat) { const q = engine && engine.pointer; if (q) flipStyle(q.inside ? q.x + innerWidth / 2 : innerWidth / 2, q.inside ? q.y + innerHeight / 2 : innerHeight / 2); }
     const d = +e.key; if (d >= 1 && d <= C.projects.length && d - 1 !== open) openProject(d - 1);
     if (open >= 0 && e.key === "ArrowRight") swap((open + 1) % C.projects.length);
@@ -440,6 +356,10 @@
     engine.setStyle(asInk ? 1 : 0, x - innerWidth / 2, y - innerHeight / 2); sound("burst");
   }
   styleBtn.addEventListener("click", () => { const r = styleBtn.getBoundingClientRect(); flipStyle(r.left + r.width / 2, r.top + r.height / 2); });
+  const gear = $("#gear"), tools = $("#tools"), openTools = on => { tools.hidden = !on; gear.setAttribute("aria-expanded", on); };
+  gear.addEventListener("click", () => openTools(tools.hidden));
+  addEventListener("pointerdown", e => { if (!tools.hidden && !e.target.closest(".more")) openTools(false); });
+  $(".more").addEventListener("focusout", e => { if (e.relatedTarget && !e.relatedTarget.closest(".more")) openTools(false); });
   soundBtn.addEventListener("click", () => {
     soundOn = !soundOn; soundBtn.setAttribute("aria-pressed", soundOn);
     if (soundOn) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); lastSound = 0; sound("burst"); }
@@ -463,22 +383,35 @@
 
   /* ---------- navigation state ---------- */
 
-  const links = $$(".bar nav a"), spots = links.map(a => $(a.getAttribute("href")));
-  let linkOn = -2;
+  const nav = $(".bar nav"), links = $$("a", nav), hugs = $$(".hug", nav);
+  let linkOn = -2, sides = [];
+  // The brackets hold the current link, and lean over to whichever one you point at.
+  function fitHug() {
+    const x = nav.getBoundingClientRect().left, w = hugs[0].offsetWidth;
+    sides = links.map(a => { const r = document.createRange(); r.selectNodeContents(a); const b = r.getBoundingClientRect(); return [b.left - x - w - 3, b.right - x + 3]; });
+    hug(linkOn, true);
+  }
+  function hug(i, snap) {
+    const on = i >= 0 && sides[i];
+    if (on) {
+      snap = snap || !nav.classList.contains("hugging");
+      hugs.forEach((h, k) => { if (snap) h.style.transition = "opacity 160ms ease"; h.style.transform = `translateX(${sides[i][k]}px)`; });
+      if (snap) { void nav.offsetWidth; hugs.forEach(h => { h.style.transition = ""; }); }
+    }
+    nav.classList.toggle("hugging", !!on);
+  }
+  links.forEach((a, i) => a.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hug(i); }));
+  nav.addEventListener("pointerleave", () => hug(linkOn));
   const onScroll = () => {
     const y = scrollY + innerHeight * .45;
     let on = -1; spotTops.forEach((t, i) => { if (y >= t) on = i; });
     if (scrollY >= maxScroll - 4) on = links.length - 1;
     if (on === linkOn) return;
-    linkOn = on;
+    linkOn = on; hug(on);
     links.forEach((a, i) => { if (i === on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
   };
   addEventListener("scroll", () => { preview = -1; onScroll(); }, { passive: true });
 
-  // The fish can be dragged to move through the page.
-  fish.addEventListener("pointerdown", e => { dragFish = true; fish.setPointerCapture(e.pointerId); root.classList.add("grabbing"); e.stopPropagation(); });
-  fish.addEventListener("pointermove", e => { if (dragFish) scrollTo({ top: clamp((e.clientX - 30) / (root.clientWidth - 60), 0, 1) * (root.scrollHeight - innerHeight), behavior: "instant" }); });
-  for (const t of ["pointerup", "pointercancel"]) fish.addEventListener(t, () => { dragFish = false; root.classList.remove("grabbing"); });
   $$(".stage").forEach(s => s.addEventListener("pointerdown", () => s.classList.add("used")));
 
   /* ---------- why it works ---------- */
@@ -486,14 +419,14 @@
   const G = ["Gestalt", "#ff9ddb", "#000"], U = ["Law of UX", "#ffd33d", "#000"], N = ["Nielsen heuristic", "#3d5bff", "#fff"];
   // [where, kind, name, note, position, side]
   const LAWS = [
-    [".bar nav", U, "Jakob's law", "Name on the left, page links beside it. People already know this layout from other sites, so the bar stays familiar and the rest gets to be strange.", "left:0;top:64px", ""],
-    [".swim", N, "Visibility of system status", "The fish shows how far down the page you are, and which way you're going. Drag it to move.", "left:56%;top:30px", ""],
-    [".tools", N, "User control and freedom", "Change the drawing style, or turn sound and motion off, at any time. Sound starts off. Motion starts off if your device asks for less of it.", "right:0;top:64px", "right"],
-    [".hero", U, "Aesthetic-usability effect", "People forgive small problems in things they enjoy using. The sun and the water earn that goodwill in the first second.", "right:4%;top:48%", "right"],
-    [".hero", G, "Figure and ground", "White letters come forward, the sun sits behind them and the water crosses in front. Three layers give a flat screen some depth.", "right:4%;top:63%", "right"],
-    [".hero", G, "Closure", "The water hides the bottom of every letter. Your eye fills in the rest and still reads a name.", "left:4%;top:88%", "up"],
-    [".hero .acts", U, "Von Restorff effect", "One solid button and one outlined. The thing that differs is the thing you remember, so it goes on the main action.", "left:0;top:calc(100% + 12px)", ""],
-    [".hero .acts", U, "Fitts's law", "Big targets are quicker to hit. Both buttons are 60 pixels tall and sit side by side.", "left:calc(100% + 14px);top:14px", ""],
+    [".bar nav", U, "Jakob's law", "Name on the left, page links beside it. People already know this layout from other sites, so the bar stays familiar and the rest gets to be strange.", "right:calc(100% + 24px);top:64px", "right"],
+    [".bar nav", N, "Visibility of system status", "The brackets always hold the section you're in, and slide to the next one as you move.", "right:120px;top:64px", "right"],
+    [".more", N, "User control and freedom", "Settings turns motion and sound off at any time. Sound starts off. Motion starts off if your device asks for less of it.", "right:0;top:58px", "right"],
+    [".hero", U, "Aesthetic-usability effect", "People forgive small problems in things they enjoy looking at. The water earns that goodwill in the first second.", "right:4%;top:20%", "right"],
+    [".hero", G, "Figure and ground", "The name is the only thing in colour, so it comes forward and the grey water drops back.", "left:4%;top:22%", ""],
+    [".hero", G, "Closure", "There are no letters here, only separate characters. Your eye joins them up and reads a name.", "left:46%;top:16%", ""],
+    [".hero .acts", U, "Von Restorff effect", "One solid button and one plain. The thing that differs is the thing you remember, so it goes on the main action.", "right:0;bottom:calc(100% + 12px)", "right up"],
+    [".hero .intro", U, "Fitts's law", "Big targets are quicker to hit. Both buttons are over 50 pixels tall and sit side by side.", "left:0;bottom:calc(100% + 12px)", "up"],
     [".work-list", N, "Recognition rather than recall", "Every project stays listed while you scroll, so you never have to remember what else there was.", "right:0;top:-34px", "right"],
     [".work-list", U, "Miller's law", "A short list fits in working memory. A long one would blur together.", "right:0;top:52%", "right"],
     ["#stage-work", G, "Common fate", "Thousands of characters turn together, so you see one object.", "left:4%;top:17%", ""],
@@ -539,7 +472,7 @@
     if (id === legendFor) return;
     legendFor = id;
     const hide = make("button", { type: "button", className: "hide", textContent: "Hide the notes" });
-    hide.addEventListener("click", () => { setWhy(false); whyBtn.focus(); });
+    hide.addEventListener("click", () => { setWhy(false); gear.focus(); });
     if (!here) {
       const key = [G, U, N].map(k => { const i = make("i"); i.style.background = k[1]; return make("span", {}, i, k === G ? "Gestalt" : k === U ? "Laws of UX" : "Nielsen's heuristics"); });
       legend.replaceChildren(...key, hide);
@@ -563,20 +496,19 @@
     root.classList.toggle("laws", on); whyBtn.setAttribute("aria-pressed", on); legend.hidden = !on; openLaw(null);
     legendFor = ""; fillLegend();
   }
-  whyBtn.addEventListener("click", () => setWhy(!root.classList.contains("laws")));
+  whyBtn.addEventListener("click", () => { setWhy(!root.classList.contains("laws")); openTools(false); });
 
   /* ---------- start ---------- */
 
-  const stages = { sea: seaEl, work: $("#stage-work"), about: $("#stage-about"), journey: $("#stage-journey"), contact: $("#stage-contact") };
-  const place = () => { placeName(); fitRing(); };
+  const stages = { home: hero, art: () => art, work: $("#stage-work"), about: $("#stage-about"), journey: $("#stage-journey"), contact: $("#stage-contact") };
+  const place = () => { placeName(); fitRing(); fitHug(); };
   async function begin() {
-    const need = ["100px Caprasimo", "900 100px Anybody", '400 20px "Schibsted Grotesk"'].map(f => document.fonts.load(f, C.name));
+    const need = ["500 15px \"Martian Mono\"", "900 100px Anybody", '400 20px "Schibsted Grotesk"'].map(f => document.fonts.load(f, C.name));
     try { await Promise.race([Promise.all(need), new Promise(r => setTimeout(r, 2500))]); } catch { /* the fallback faces draw instead */ }
-    place();
     let words;
-    try { words = window.GLYPHS.read(C); engine = window.createEngine({ canvas, content: C, words, stages, goal, still: () => !moves, onSound: sound }); }
+    try { place(); words = window.GLYPHS.read(C); engine = window.createEngine({ canvas, content: C, words, stages, goal, still: () => !moves, onSound: sound }); }
     catch (e) { console.error(e); engine = null; }
-    if (!engine) { root.classList.add("plain"); $("#count").textContent = ""; placeName(); }
+    if (!engine) { root.classList.add("plain"); $("#count").textContent = ""; }
     measure(); onScroll();
     if (engine) {
       try { sky = window.createSky($("#sky"), words); } catch (e) { console.error(e); } // the page still works on plain black
@@ -592,15 +524,15 @@
       engine.onQuality = fitSky;
       engine.T = goal();
       showStyle(); engine.setStyle(asInk ? 1 : 0);
-      sun.x = sun.tx; sun.y = sun.ty;
-      if (moves && scrollY < heroH * .6 && !location.hash) openHome();
+      engine.onDrop = drop;
+      if (moves && scrollY < heroH * .6 && !location.hash) engine.surface();
       engine.start();
     }
     const m = /^#project-(\d+)$/.exec(location.hash);
     if (m && C.projects[m[1] - 1]) { history.replaceState(null, "", location.pathname + location.search); openProject(m[1] - 1); }
     // Fonts, images or your own longer text can change the page height, so measure again whenever it does.
     new ResizeObserver(() => { if (open < 0) { measure(); onScroll(); } }).observe(document.body);
-    window.site = { engine, sky, sun, goal, measure, stepAt, get letters() { return letters; }, get keys() { return keys; }, get seaTop() { return seaTop; } };
+    window.site = { engine, sky, back, pool, goal, measure, stepAt, get art() { return art; }, get keys() { return keys; } };
   }
   begin();
 })();
