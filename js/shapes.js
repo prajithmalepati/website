@@ -226,5 +226,10 @@
     return made;
   }
 
-  window.SHAPES = { PAL, baking, trail };
+  // The widest the mountain, its flag and the climbing duck get at each height, whichever way they are turned.
+  const girth = h => { let r = 0; for (let a = 0; a < 64; a++) r = max(r, slope(h, a / 32 * PI)); return r; };
+  const outline = [[.3, -1.28]];
+  for (let i = 0; i <= 12; i++) { const h = i / 12; outline.push([girth(h), .86 - h * 1.84]); if (h > .05) outline.push([girth(h) * .92 + .17, .56 - h * 1.84]); }
+
+  window.SHAPES = { PAL, baking, trail, outline };
 })();

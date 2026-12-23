@@ -110,7 +110,7 @@
 
   /* ---------- home ---------- */
 
-  const hero = $("#top"), pool = { top: 0, end: 0 }; let art = null, heroH = 1;
+  const hero = $("#top"), pool = { top: 0, end: 0 }, moon = { x: 0, y: 0, r: 40, low: 0 }; let art = null, heroH = 1;
   const NAME = { family: 'Anybody, "Arial Black", sans-serif', weight: 900, stretch: "expanded", space: .02, line: .94, most: 190 };
   function placeName() {
     const W = root.clientWidth, narrow = W < 760, gut = parseFloat(getComputedStyle($(".hero-foot")).paddingLeft); heroH = hero.clientHeight;
@@ -119,6 +119,10 @@
     // The waterline sits a little below the middle of the space between the bar and the words at the bottom.
     pool.top = Math.round(barH + (heroH - barH - foot) * (narrow ? .47 : .49)); pool.end = heroH - foot * (narrow ? .84 : .55);
     art.x = Math.round((W - art.w) / 2); art.y = Math.round(pool.top - art.base - art.px * .03);
+    // The moon hangs in the space above the name. Its reflection is as far below the waterline, or as far as there is water.
+    const room = art.y - barH;
+    moon.r = clamp(Math.min(W * .018 + 14, room * .145), 11, 44); moon.x = W * (narrow ? .79 : .77); moon.y = barH + Math.max(moon.r + 4, room * .4);
+    moon.low = Math.min((pool.top - moon.y) / .92, (pool.end - pool.top) * .52);
   }
 
   /* ---------- background ---------- */
@@ -126,25 +130,34 @@
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const TINT = { cobalt: rgb("#5a72ff"), mint: rgb("#35cf8b"), butter: rgb("#ffd33d"), tomato: rgb("#ff5a3c"), aqua: rgb("#5fdbe3"), moss: rgb("#a5d152"), ember: rgb("#ff9a52") }, tint = [...TINT.cobalt];
   const tints = ["cobalt", ...C.projects.map(p => TINT[p.field] ? p.field : "mint"), "aqua", "moss", "ember"].map(k => TINT[k]);
-  const back = { time: 3, pan: 0, cell: 12, land: 0, water: 1, said: 1, pool: [0, 1], name: [0, 0, 1, 1], page: [0, 0, 0, 0], drops: new Float32Array(24).fill(9), tint, x: 0, y: 0, lamp: 0, streak: [0, 0, 1, 0], flash: 0 };
+  const back = { time: 3, pan: 0, cell: 12, land: 0, water: 1, said: 1, pool: [0, 1], name: [0, 0, 1, 1], page: [0, 0, 0, 0], drops: new Float32Array(24).fill(9), tint, x: 0, y: 0, lamp: 0, streak: new Float32Array(8), flash: [0, 0], moon: [0, 0, 1, 0], low: 0, echo: null, mirror: [0, 0, 1, 1] };
   // How strongly the lines print on each project colour, and whether they are black or white.
   const PRINT = { cobalt: [.42, 0], mint: [.24, 0], butter: [.2, 0], tomato: [.24, 0] };
   let since = 0, seen = "", nextDrop = 0, wakeX = 0, wakeY = 0, mapIn = 1;
-  // One star falls now and then. Clicking the sky sends another.
-  const star = { q: 1, wait: 3.6, x: 0, y: 0, dx: 1, dy: 0, far: 500, long: 170 };
-  function wish(x, y) {
-    const w = innerWidth, sky = pool.top - scrollY, a = .22 + Math.random() * .3, way = x == null ? (Math.random() < .5 ? -1 : 1) : (x > 0 ? -1 : 1);
-    if (x == null) { x = way * (-w * .42 + Math.random() * w * .35); y = -engine.H / 2 + bar.offsetHeight + Math.random() * sky * .34; }
-    Object.assign(star, { q: 0, wait: 6 + Math.random() * 9, x, y, dx: Math.cos(a) * way, dy: Math.sin(a), far: Math.min(620, w * .75), long: Math.min(190, w * .3) });
+  // Stars fall on their own every few seconds. Each takes the next direction out of a shuffled set, so two in a row never look the same.
+  const WAYS = [16, 164, 44, 136, 72, 108, -14, 194, 30, 150]; let bag = [], lastWay = 999, nextFall = 1.8;
+  const falling = [0, 1].map(() => ({ q: 1, wait: 0, x: 0, y: 0, dx: 1, dy: 0, far: 1, long: 1, last: 1 }));
+  function launch(s, wait = 0) {
+    if (bag.length < 3) bag.push(...[...WAYS].sort(() => Math.random() - .5));
+    const w = innerWidth, top = bar.offsetHeight, room = pool.top - top - 14, other = bag.findIndex(v => Math.abs(v - lastWay) > 34), way = lastWay = bag.splice(Math.max(0, other), 1)[0], a = (way + (Math.random() - .5) * 14) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
+    // Steep ones have less sky to cross before they reach the water.
+    const far = Math.min(w < 760 ? 330 : 620, w * .8, room / Math.max(.15, Math.abs(dy))) * (.75 + Math.random() * .25), slack = room - far * Math.abs(dy);
+    const mx = (Math.random() - .5) * w * .72, my = top + far * Math.abs(dy) / 2 + slack * Math.random() * .6 - engine.H / 2;
+    Object.assign(s, { q: 0, wait, dx, dy, far, x: mx - dx * far / 2, y: my - dy * far / 2, long: Math.min(200, far * .42), last: .45 + far / 1150 });
   }
   function fall(dt, T) {
-    if (!moves || T > .3 || open >= 0) { back.flash = 0; return; }
-    if (star.q >= 1) { back.flash = 0; star.wait -= dt; if (star.wait < 0) wish(); return; }
-    star.q = Math.min(1, star.q + dt / .95);
-    const go = star.far * (1 - (1 - star.q) ** 1.6), tail = star.long * Math.min(1, star.q * 3.2);
-    back.streak = [star.x + star.dx * go, star.y + star.dy * go, star.dx * tail, star.dy * tail]; back.flash = Math.sin(Math.PI * Math.min(1, star.q * 1.02)) ** .8;
+    if (!moves || T > .3 || open >= 0) { back.flash = [0, 0]; return; }
+    nextFall -= dt;
+    if (nextFall < 0) { launch(falling[0]); if (Math.random() < .3) launch(falling[1], .25 + Math.random() * .5); nextFall = 3 + Math.random() * 4; }
+    falling.forEach((s, i) => {
+      if (s.q >= 1) { back.flash[i] = 0; return; }
+      if (s.wait > 0) { s.wait -= dt; back.flash[i] = 0; return; }
+      s.q = Math.min(1, s.q + dt / s.last);
+      const go = s.far * (1 - (1 - s.q) ** 1.6), tail = s.long * Math.min(1, s.q * 3.2);
+      back.streak.set([s.x + s.dx * go, s.y + s.dy * go - scrollY, s.dx * tail, s.dy * tail], i * 4); back.flash[i] = Math.sin(Math.PI * Math.min(1, s.q * 1.02)) ** .8;
+    });
   }
-  function drop(x, y, late = 0) { if (!moves) return; if (y < pool.top - scrollY - engine.H / 2 - 40) { if (y < art.y - scrollY - engine.H / 2) wish(x, y); return; } const i = nextDrop++ % 8 * 3; back.drops[i] = x; back.drops[i + 1] = Math.max(y, pool.top - scrollY - engine.H / 2 + 6); back.drops[i + 2] = late; }
+  function drop(x, y, late = 0) { if (!moves) return; if (y < pool.top - scrollY - engine.H / 2 - 40) return; const i = nextDrop++ % 8 * 3; back.drops[i] = x; back.drops[i + 1] = Math.max(y, pool.top - scrollY - engine.H / 2 + 6); back.drops[i + 2] = late; }
   function paintSky(T, dt, time) {
     const e = 1 - Math.exp(-5 * dt), want = tints[clamp(Math.round(T), 0, tints.length - 1)], q = engine.pointer, mid = engine.H / 2, home = 1 - clamp(T * 1.6, 0, 1), onPage = $("#sky").classList.contains("front");
     for (let i = 0; i < 3; i++) tint[i] += (want[i] - tint[i]) * e;
@@ -153,7 +166,10 @@
     back.x = q.x; back.y = q.y; back.pan = (scrollY + (onPage ? sheet.scrollTop : 0)) * .22; back.cell = innerWidth < 760 ? 10 : 12;
     back.pool[0] = pool.top - scrollY - mid; back.pool[1] = pool.end - scrollY - mid;
     back.name = [art.x - innerWidth / 2, art.y - scrollY - mid, art.w, art.h];
-    back.water = scrollY < heroH ? ease3(home) : 0; back.said = clamp(1 - T * 5, 0, 1);
+    back.water = scrollY < heroH ? ease3(home) : 0; back.said = clamp(1 - T * 2.6, 0, 1);
+    // Full, half, crescent, none and back again, once every 40 seconds.
+    back.moon = [moon.x - innerWidth / 2, moon.y - scrollY - mid, moon.r, (back.time - 3) / 40 % 1 * Math.PI * 2]; back.low = moon.low;
+    const echo = engine.forms[0].echo; back.echo = echo; back.mirror = [echo.box[0] - innerWidth / 2, echo.box[1] - scrollY - mid, echo.box[2], echo.box[3]];
     back.land = onPage ? 1 : ease3(clamp(T * 1.5 - .5, 0, 1)) * mapIn;
     if (onPage) { const [a, w] = PRINT[C.projects[Math.max(0, open)].field] || PRINT.mint; back.page = [a, w, 0, 1]; } else back.page[3] = 0;
     // The cursor leaves rings behind it in the water.
@@ -168,7 +184,7 @@
     if (now === seen && (!moves || since < .0155)) return;
     seen = now; since = 0; sky.draw(back, engine.skin);
   }
-  const fitSky = () => { if (sky) { sky.size(engine.W, engine.H, Math.min(devicePixelRatio || 1, 1.5) * engine.quality); sky.setName(art.cv); seen = ""; } };
+  const fitSky = () => { if (sky) { sky.size(engine.W, engine.H, Math.min(devicePixelRatio || 1, 1.5) * engine.quality); seen = ""; } };
 
   /* ---------- the bar ---------- */
 
@@ -548,7 +564,7 @@
     if (m && C.projects[m[1] - 1]) { history.replaceState(null, "", location.pathname + location.search); openProject(m[1] - 1); }
     // Fonts, images or your own longer text can change the page height, so measure again whenever it does.
     new ResizeObserver(() => { if (open < 0) { measure(); onScroll(); } }).observe(document.body);
-    window.site = { engine, sky, back, pool, goal, measure, stepAt, get art() { return art; }, get keys() { return keys; } };
+    window.site = { engine, sky, back, pool, moon, falling, goal, measure, stepAt, get art() { return art; }, get keys() { return keys; } };
   }
   begin();
 })();

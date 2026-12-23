@@ -7,7 +7,7 @@
   Style 1 draws a short stroke that follows the surface, thick in the light and thin in the shade, like an engraving.
 */
 (() => {
-  const { PAL, baking, trail } = window.SHAPES;
+  const { PAL, baking, trail, outline } = window.SHAPES;
   const { RAMP, ROOM, LETTER, HOT, LOW, sheet, upload, program } = window.GLYPHS;
   const { sin, cos, hypot, abs, max, min, floor, ceil, round, sqrt, exp, PI } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -180,15 +180,31 @@
       const sum = new Float32Array((pw + 1) * (ph + 1));
       for (let y = 0; y < ph; y++) for (let x = 0, run = 0; x < pw; x++) { run += im[(y * pw + x) * 4] / 255; sum[(y + 1) * (pw + 1) + x + 1] = sum[y * (pw + 1) + x + 1] + run; }
       // Rows of small text, cut to the shape of the letters. Column by column, so the name comes apart from left to right.
-      const rows = round(h / clamp(art.px * .092, 6, 14)), rh = h / rows, cols = round(w / (rh * .64)), cw = w / cols, X = [], Y = [], S = [], k = pw + 1;
+      const rows = round(h / clamp(art.px * .092, 6, 14)), rh = h / rows, cols = round(w / (rh * .64)), cw = w / cols, X = [], Y = [], S = [], G = [], k = pw + 1;
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
         const x0 = floor(c * pw / cols), x1 = ceil((c + 1) * pw / cols), y0 = floor(r * ph / rows), y1 = ceil((r + 1) * ph / rows);
-        if (sum[y1 * k + x1] - sum[y0 * k + x1] - sum[y1 * k + x0] + sum[y0 * k + x0] > .6) { X.push((c + .5) * cw); Y.push((r + .5) * rh); S.push(spell[(c + r * 47) % spell.length]); }
+        const inkIn = sum[y1 * k + x1] - sum[y0 * k + x1] - sum[y1 * k + x0] + sum[y0 * k + x0];
+        if (inkIn > .6) { G.push(inkIn / ((x1 - x0) * (y1 - y0))); X.push((c + .5) * cw); Y.push((r + .5) * rh); S.push(spell[(c + r * 47) % spell.length]); }
       }
       const n = X.length, say = new Uint8Array(N); R.setName(cv, [cw / rh, .5 / cols, .5 / rows]);
       for (let i = 0; i < N; i++) say[i] = S[floor(i * n / N)];
+      // A small map of where every piece of the name is right now. The water mirrors this, so whatever happens to the name happens to its reflection.
+      const PX = 24, PT = rows * 2, ew = cols + PX * 2, eh = rows + PT + 3, heap = new Float32Array(ew * eh), lead = new Int32Array(n);
+      for (let i = N - 1; i >= 0; i--) lead[floor(i * n / N)] = i;
+      const echo = { data: new Uint8Array(ew * eh), w: ew, h: eh, box: [art.x - PX * cw, art.y - PT * rh, ew * cw, eh * rh], turn: 0 };
+      function mirror() {
+        heap.fill(0);
+        for (let j = 0; j < n; j++) {
+          const q = lead[j] * 4, sc = CAM / (CAM - P[q + 2]), x = (X[j] + P[q] * sc - PA[q]) / cw - .5 + PX, y = (Y[j] + P[q + 1] * sc - PA[q + 1]) / rh - .5 + PT;
+          const a = floor(x), b = floor(y); if (a < 0 || b < 0 || a > ew - 2 || b > eh - 2) continue;
+          const u = x - a, v = (y - b) * G[j], k = b * ew + a, up = G[j] - v;
+          heap[k] += (1 - u) * up; heap[k + 1] += u * up; heap[k + ew] += (1 - u) * v; heap[k + ew + 1] += u * v;
+        }
+        for (let i = 0; i < heap.length; i++) echo.data[i] = min(1, heap[i]) * 255;
+        echo.turn++;
+      }
       return {
-        kind: "name", cells: n, say, step() {},
+        kind: "name", cells: n, say, echo, mirror, step() {},
         fill(A, B, t, _, D) {
           const b = box(st), calm = still(), tt = calm ? 2 : t, x0 = b.x + art.x, y0 = b.y + art.y;
           for (let i = 0; i < N; i++) {
@@ -217,6 +233,22 @@
           if (performance.now() > until) return null;
         }
       };
+    }
+    // The mountain turns all the way round as you climb, so its whole outline has to fit between the bar, the screen edge and the hint.
+    function fitPeak(el, most) {
+      const r = el.getBoundingClientRect(), top = r.top - el.closest(".climb").getBoundingClientRect().top, hint = el.querySelector(".hint"), hr = hint && hint.getBoundingClientRect();
+      const x0 = r.left - W / 2, x1 = r.right - W / 2, y0 = top - H / 2, y1 = y0 + (hr && hr.height ? hr.top - r.top - 12 : r.height), cp = cos(.2), sp = sin(.2);
+      const mx = (x0 + x1) / 2, my = y0 + r.height / 2; let x = mx, y = (y0 + y1) / 2, s = most;
+      for (let n = 0; n < 14; n++) {
+        let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+        for (const [q, v] of outline) for (let i = 0; i < 24; i++) {
+          const px = cos(i / 12 * PI) * q, pz = sin(i / 12 * PI) * q, k = CAM / (CAM - (pz * cp - v * sp) * s), sx = (x + px * s) * k, sy = (y + (v * cp + pz * sp) * s) * k;
+          a = min(a, sx); b = max(b, sx); c = min(c, sy); d = max(d, sy);
+        }
+        x += ((x0 + x1) - (a + b)) / 2 * .8; y += ((y0 + y1) - (c + d)) / 2 * .8;
+        s = min(most, s * min((x1 - x0) / (b - a), (y1 - y0) / (d - c)) * .985);
+      }
+      return { s: s * .92, x: x - mx, y: y - my };
     }
     function makeSolid(name, stageOf, opts = {}) {
       const kind = opts.kind || "object", crew = kind === "peak" ? round(clamp(N * .065, 170, 330)) : 0, M = N - crew;
@@ -261,7 +293,7 @@
         at() {
           let b = box(stageOf());
           const c = { x: b.x + b.w / 2, y: b.y + b.h / 2, s: min(b.w, b.h * 1.02) * f.size };
-          if (kind === "peak") c.y += c.s * .17; // it stands taller above its middle than below
+          if (kind === "peak") { const q = f.fit || (f.fit = fitPeak(stageOf(), c.s)); c.x += q.x; c.y += q.y; c.s = q.s; }
           if (override.k > 0 && override.el && kind === "object") {
             b = box(override.el);
             const e = override.k;
@@ -498,6 +530,7 @@
         awake = push || gather || stir > .06;
         if (!awake) { off.fill(0); vel.fill(0); }
       }
+      if (A.kind === "name") A.mirror();
       paint(count, zmin, zmax, dt, mixing, A.kind === "name");
       if (api.onFrame) api.onFrame(T, forms, dt, time);
     }
